@@ -1,0 +1,217 @@
+import os
+import json
+import webbrowser
+import urllib.parse
+from datetime import datetime
+from groq import Groq
+import subprocess
+import requests
+import keyboard
+import customtkinter as ctk
+import threading
+
+
+# ==============================
+# API SETUP
+# ==============================
+
+API_KEY = os.getenv(
+    "JARVIS_API_KEY",
+    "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"
+)
+
+client = Groq(api_key=API_KEY)
+
+
+# ==============================
+# AI UNDERSTANDING
+# ==============================
+
+def understand_prompt(prompt):
+
+    system_msg = """
+You are an AI that converts natural human commands into JSON.
+
+Return ONLY valid JSON.
+
+Available intents:
+- youtube_play (song)
+- spotify_play (song)
+- google_search (query)
+- open_application (app_name)
+- open_website (url)
+- create_folder (folder_name)
+- organize_desktop
+- show_time
+
+Rules:
+- If user says "play ... on spotify" → spotify_play
+- If user says "play ... on youtube" → youtube_play
+- If user just says "play ..." → youtube_play
+"""
+
+    response = client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[
+            {"role": "system", "content": system_msg},
+            {"role": "user", "content": prompt}
+        ],
+        temperature=0
+    )
+
+    content = response.choices[0].message.content.strip()
+
+    if content.startswith("```"):
+        parts = content.split("```")
+        if len(parts) >= 2:
+            content = parts[1]
+            if content.startswith("json"):
+                content = content[4:]
+            content = content.strip()
+
+    try:
+        return json.loads(content)
+    except:
+        print("⚠️ AI JSON error:", content)
+        return None
+
+
+# ==============================
+# ACTION FUNCTIONS
+# ==============================
+
+def youtube_play(song):
+    try:
+        query = urllib.parse.quote(song)
+        search_url = f"https://www.youtube.com/results?search_query={query}"
+
+        response = requests.get(search_url)
+        html = response.text
+
+        video_id = html.split("watch?v=")[1].split('"')[0]
+        video_url = f"https://www.youtube.com/watch?v={video_id}"
+
+        webbrowser.open(video_url)
+        print(f"🎬 Playing: {song}")
+
+    except:
+        webbrowser.open(search_url)
+
+
+def play_spotify(song):
+    url = f"https://open.spotify.com/search/{urllib.parse.quote(song)}"
+    webbrowser.open(url)
+
+
+def search_google(query):
+    url = f"https://www.google.com/search?q={urllib.parse.quote(query)}"
+    webbrowser.open(url)
+
+
+def open_application(app_name):
+    try:
+        subprocess.Popen(app_name)
+    except:
+        print("❌ App not found")
+
+
+def open_website(url):
+    if not url.startswith("http"):
+        url = "https://" + url
+    webbrowser.open(url)
+
+
+def create_folder(name):
+    os.makedirs(name, exist_ok=True)
+
+
+def organize_desktop():
+    path = os.path.expanduser("~/Desktop")
+    for file in os.listdir(path):
+        file_path = os.path.join(path, file)
+        if os.path.isfile(file_path):
+            ext = file.split(".")[-1]
+            folder = os.path.join(path, ext.upper())
+            os.makedirs(folder, exist_ok=True)
+            os.rename(file_path, os.path.join(folder, file))
+
+
+def show_time():
+    print(datetime.now().strftime("%H:%M:%S"))
+
+
+TOOLS = {
+    "youtube_play": lambda d: youtube_play(d.get("song", "")),
+    "spotify_play": lambda d: play_spotify(d.get("song", "")),
+    "google_search": lambda d: search_google(d.get("query", "")),
+    "open_application": lambda d: open_application(d.get("app_name", "")),
+    "open_website": lambda d: open_website(d.get("url", "")),
+    "create_folder": lambda d: create_folder(d.get("folder_name", "NewFolder")),
+    "organize_desktop": lambda d: organize_desktop(),
+    "show_time": lambda d: show_time(),
+}
+
+
+def execute_command(prompt):
+    data = understand_prompt(prompt)
+    if data:
+        intent = data.get("intent")
+        if intent in TOOLS:
+            TOOLS[intent](data)
+
+
+# ==============================
+# UI (MAIN THREAD)
+# ==============================
+
+def create_ui():
+
+    root = ctk.CTk()
+    root.title("MOASS")
+    root.geometry("400x120")
+
+    entry = ctk.CTkEntry(root, width=300)
+    entry.pack(pady=20)
+
+    def run():
+        cmd = entry.get()
+        entry.delete(0, "end")
+        root.withdraw()
+        threading.Thread(target=execute_command, args=(cmd,)).start()
+
+    entry.bind("<Return>", lambda e: run())
+    root.bind("<Escape>", lambda e: root.withdraw())
+
+    root.withdraw()  # start hidden
+
+    return root, entry
+
+
+# ==============================
+# HOTKEY
+# ==============================
+
+def start_app():
+
+    root, entry = create_ui()
+
+    def show_popup():
+        root.deiconify()
+        root.lift()
+        root.attributes("-topmost", True)
+        root.focus_force()
+        entry.focus_set()
+
+    keyboard.add_hotkey("ctrl+m", show_popup)
+
+    print("🚀 MOASS running... Press Ctrl + M")
+
+    root.mainloop()
+
+
+# ==============================
+# START
+# ==============================
+
+if __name__ == "__main__":
+    start_app()

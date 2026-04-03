@@ -1,0 +1,24 @@
+Step 1 — What is Pandas? (Big-picture first)
+
+Pandas is Python’s data table engine.
+If NumPy was about numbers in arrays, Pandas is about organized tables of real data (like Excel, but for AI).
+
+Think of Pandas as Excel inside Python.
+
+Core ideas (no code yet)
+
+Pandas works mainly with two things:
+
+Series → one column (like a single Excel column)
+
+DataFrame → full table (many columns + rows)
+
+name	age	height
+Manish	17	5.8
+Rahul	18	5.9
+Priya	17	5.6
+
+👉 This whole table = DataFrame
+👉 Each column (name, age, height) = Series
+
+To install "pip install pandas" paste it in terminal and run

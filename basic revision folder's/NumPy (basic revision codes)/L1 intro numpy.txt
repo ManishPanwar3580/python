@@ -1,0 +1,26 @@
+🧠 First, understand the idea (NO CODE YET)
+
+Python lists are:
+
+Flexible
+
+Slow for math
+
+Not ideal for AI
+
+AI needs:
+
+Fast calculations
+
+Vectors & matrices
+
+Element-wise math
+
+👉 NumPy = Numerical Python
+It gives Python a math engine.
+
+📦 Step 1.1: Import NumPy
+
+Every NumPy program starts with this:
+
+import numpy as np
